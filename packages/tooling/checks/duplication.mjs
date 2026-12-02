@@ -3,7 +3,7 @@
 // fails only on clones that involve one of them, so existing duplication elsewhere does not
 // block unrelated work.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -21,22 +21,37 @@ const DEFAULT_IGNORE = [
 
 const posix = (path) => path.split('\\').join('/');
 
+/** The installed jscpd's entry script and major version, or undefined when it is not installed. */
 export function jscpdBin(repo) {
   try {
     const require = createRequire(join(repo, 'package.json'));
     const manifestPath = require.resolve('jscpd/package.json');
-    const { bin } = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const { bin, version } = JSON.parse(readFileSync(manifestPath, 'utf8'));
     const rel = typeof bin === 'string' ? bin : bin?.jscpd;
-    return rel ? join(dirname(manifestPath), rel) : undefined;
+    const major = Number.parseInt(String(version ?? ''), 10);
+    return rel
+      ? { path: join(dirname(manifestPath), rel), major: Number.isNaN(major) ? 3 : major }
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
+// jscpd 5 rejects `--gitignore` (it respects .gitignore by default) and names files relative to
+// each scanned path, so it gets absolute names instead.
+const versionArgs = (major) => (major < 5 ? ['--gitignore'] : ['--absolute']);
+
 /** Clones from a jscpd JSON report, optionally only those touching `changed` (repo-relative). */
 export function relevantClones(report, repo, changed = []) {
   const wanted = new Set(changed.map(posix));
-  const name = (file) => posix(relative(repo, resolve(repo, file.name)));
+  // jscpd 5 prints canonical absolute paths (Windows: `\\?\C:\…`, long names; macOS: /private/var).
+  let base = repo;
+  try {
+    base = realpathSync.native(repo);
+  } catch {
+    // keep the given path
+  }
+  const name = (file) => posix(relative(base, resolve(base, file.name.replace(/^\\\\\?\\/, ''))));
   return (report.duplicates ?? [])
     .map((clone) => ({
       first: {
@@ -89,7 +104,7 @@ function main() {
     const result = spawnSync(
       process.execPath,
       [
-        bin,
+        bin.path,
         ...paths,
         '--min-tokens',
         String(options.minTokens ?? 70),
@@ -102,7 +117,7 @@ function main() {
         '--output',
         output,
         '--silent',
-        '--gitignore',
+        ...versionArgs(bin.major),
       ],
       { cwd: repo, encoding: 'utf8' },
     );
