@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `checks/duplication.mjs` supports jscpd 5: it no longer passes `--gitignore` (jscpd 5 rejects it and respects `.gitignore` by default) and reads jscpd 5's canonical absolute file names. jscpd 3 runs as before.
+
 ## 0.3.1
 
 - A history file that cannot be written (full or read-only disk) prints a warning instead of failing a validation that passed.

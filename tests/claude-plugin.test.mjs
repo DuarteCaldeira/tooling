@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   utimesSync,
@@ -613,6 +614,48 @@ require('fs').writeFileSync(require('path').join(out, 'jscpd-report.json'), ${JS
   const missing = run(['frontend/src/a.ts']);
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /none of src exist; set duplication\.paths/);
+});
+
+test('duplication runs jscpd 5 without --gitignore and reads its canonical absolute names', () => {
+  const root = temp();
+  // jscpd 5 prints canonical absolute paths, extended-length on Windows
+  const canonical = realpathSync.native(root);
+  const report = {
+    duplicates: [
+      {
+        firstFile: { name: `\\\\?\\${join(canonical, 'src', 'a.ts')}`, start: 1, end: 9 },
+        secondFile: { name: join(canonical, 'src', 'b.ts'), start: 3, end: 11 },
+        lines: 9,
+      },
+    ],
+  };
+  put(root, 'tooling.config.json', { schemaVersion: 1, duplication: { paths: ['src'] } });
+  put(root, 'src/a.ts', 'a');
+  put(root, 'node_modules/jscpd/package.json', { version: '5.4.3', bin: { jscpd: 'bin.cjs' } });
+  put(
+    root,
+    'node_modules/jscpd/bin.cjs',
+    `if (process.argv.includes('--gitignore')) { console.error("unexpected argument '--gitignore'"); process.exit(2); }
+if (!process.argv.includes('--absolute')) process.exit(3);
+const out = process.argv[process.argv.indexOf('--output') + 1];
+require('fs').writeFileSync(require('path').join(out, 'jscpd-report.json'), ${JSON.stringify(JSON.stringify(report))});`,
+  );
+  const result = spawnSync(
+    process.execPath,
+    [join(repo, 'packages/tooling/checks/duplication.mjs'), 'src/a.ts'],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        TOOLING_ROOT: root,
+        TOOLING_CONFIG_PATH: 'tooling.config.json',
+        TOOLING_CHANGED_FILES: '',
+      },
+    },
+  );
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /src\/a\.ts:1-9 duplicates src\/b\.ts:3-11/);
 });
 
 test('ci profile hands the branch changes to the duplication check', () => {
