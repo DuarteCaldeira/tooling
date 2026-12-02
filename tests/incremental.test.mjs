@@ -375,3 +375,13 @@ test('cached dependency failures remain blocking and --no-cache disables ESLint/
   );
   assert.equal(blocked.results[1].status, 'unavailable');
 });
+
+test(
+  'a tool whose first --version is slow keeps its real identity',
+  { skip: process.platform === 'win32' && 'needs an executable script' },
+  () => {
+    const tool = join(mkdtempSync(join(tmpdir(), 'tooling slow-')), 'slow');
+    writeFileSync(tool, ['#!/bin/sh', 'sleep 6', 'echo 1.2.3'].join('\n'), { mode: 0o755 });
+    assert.equal(toolIdentity(dirname(tool), tool).version.trim(), '1.2.3');
+  },
+);
