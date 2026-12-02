@@ -48,7 +48,9 @@ export function toolIdentity(root, tool) {
     version = execFileSync(command[0], [...command.slice(1), '--version'], {
       cwd,
       encoding: 'utf8',
-      timeout: 5000,
+      // A freshly installed binary can need far longer on its first run than on the next, and a
+      // timeout there reads as an input change between the two snapshots.
+      timeout: 60_000,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch {
