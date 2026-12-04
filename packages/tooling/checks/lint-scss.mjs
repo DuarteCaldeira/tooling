@@ -34,12 +34,31 @@ const NAMED_COLOURS = new Set(
 const COLOUR_PROPS =
   /^(color|background(-color|-image)?|border(-[a-z]+)*-color|border(-top|-right|-bottom|-left)?|outline(-color)?|fill|stroke|box-shadow|text-shadow|caret-color|accent-color|text-decoration(-color)?|column-rule(-color)?)$/;
 
-const files = (dir) =>
+const files = (dir, pattern = /\.scss$/) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return files(path);
-    return entry.isFile() && path.endsWith('.scss') ? [path] : [];
+    if (entry.isDirectory()) return files(path, pattern);
+    return entry.isFile() && pattern.test(path) ? [path] : [];
   });
+const COMPONENT = /\.[jt]sx$/;
+const isGlobal = (file) =>
+  (options.globalPaths ?? []).some((pattern) => matches(relative(repo, file), pattern));
+
+// Each inline style={…} needs its own inline-style-exception comment saying why.
+const lintInlineStyles = (file) => {
+  if (/\.test\.[jt]sx$/.test(file)) return [];
+  const source = readFileSync(file, 'utf8');
+  const uses = [...source.matchAll(/\sstyle=\{/g)];
+  const exceptions = source.match(/inline-style-exception/g)?.length ?? 0;
+  if (uses.length <= exceptions) return [];
+  return [
+    {
+      line: source.slice(0, uses[exceptions].index + 1).split('\n').length,
+      rule: 'inline-styles',
+      message: 'Inline style without an inline-style-exception comment: use the SCSS module',
+    },
+  ];
+};
 
 const stripValue = (value) =>
   value
@@ -141,6 +160,7 @@ const lintFile = (file, fix) => {
     rules.layoutCss &&
     /\.module\.scss$/.test(file) &&
     !(options.layoutPaths ?? []).some((pattern) => matches(relative(repo, file), pattern));
+  const global = isGlobal(file);
   const disabled = new Map();
   root.walkComments((c) => {
     const m = /lint-scss-disable-next-line\s+([\w-]+)/.exec(c.text);
@@ -150,6 +170,13 @@ const lintFile = (file, fix) => {
     if (disabled.has(`${line(node)}:${rule}`)) return;
     problems.push({ line: line(node), rule, message });
   };
+
+  if (rules.modules && !global && !/\.module\.scss$/.test(file) && !basename(file).startsWith('_'))
+    report(
+      root,
+      'scss-modules',
+      'Component styles use SCSS Modules (*.module.scss); global styles belong in styles.globalPaths',
+    );
 
   const visit = (parent, selectors, depth) => {
     const kids = parent.nodes ?? [];
@@ -222,6 +249,8 @@ const lintFile = (file, fix) => {
       }
 
       if (node.type === 'atrule') {
+        if (rules.mediaQueries && !global && node.name === 'media')
+          report(node, 'media-queries', 'Raw @media: use the shared responsive mixins');
         const blockless = !node.nodes;
         const afterComment = prev?.type === 'comment';
         const prevBlockless = prev?.type === 'atrule' && !prev.nodes;
@@ -253,6 +282,8 @@ const lintFile = (file, fix) => {
       }
 
       if (node.type === 'decl') {
+        if (rules.important && !global && node.important)
+          report(node, 'important', '!important is not allowed outside styles.globalPaths');
         const value = stripValue(node.value);
         if (layoutChecked && LAYOUT_PROPS.test(node.prop) && LAYOUT_VALUE(node.prop, value))
           report(
@@ -345,10 +376,20 @@ const lintFile = (file, fix) => {
 
 const fix = process.argv.includes('--fix');
 const given = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const targets = given.length ? given : files(inside(repo, options.source ?? 'src'));
+const source = () => inside(repo, options.source ?? 'src');
+const targets = (given.length ? given : files(source())).filter((file) => file.endsWith('.scss'));
+const components = rules.inlineStyles
+  ? given.length
+    ? given.filter((file) => COMPONENT.test(file))
+    : files(source(), COMPONENT)
+  : [];
 let total = 0;
-for (const file of targets) {
-  const problems = fix ? (lintFile(file, true), lintFile(file, false)) : lintFile(file, false);
+for (const file of [...targets, ...components]) {
+  const problems = COMPONENT.test(file)
+    ? lintInlineStyles(file)
+    : fix
+      ? (lintFile(file, true), lintFile(file, false))
+      : lintFile(file, false);
   for (const p of problems.sort((a, b) => a.line - b.line)) {
     console.error(
       `${relative(repo, file).replaceAll('\\', '/')}:${p.line}  ${p.message}  (${p.rule})`,

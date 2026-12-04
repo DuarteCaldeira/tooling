@@ -107,7 +107,7 @@ export const builtins = {
   styles: check(script('lint-scss'), ['styles', 'app'], {
     profiles: all,
     devCommand: script('lint-scss'),
-    devFiles: ['**/*.scss'],
+    devFiles: ['**/*.scss', '**/*.jsx', '**/*.tsx'],
   }),
   types: check(['tsc', '--build', '--pretty', 'false'], ['app', 'functions'], {
     resources: ['build'],
@@ -152,6 +152,11 @@ export const builtins = {
     resources: ['browser'],
     platforms: ['linux'],
   }),
+  clean: check(
+    script('clean'),
+    ['app', 'styles', 'translations', 'database', 'functions', 'workflows', 'docs'],
+    { profiles: all },
+  ),
   duplication: check(script('duplication'), ['app', 'styles'], {
     profiles: all,
     devCommand: script('duplication'),
@@ -166,6 +171,7 @@ const optIn = {
   'dependency-consistency': 'dependencyConsistency',
   a11y: 'a11y',
   duplication: 'duplication',
+  clean: 'clean',
 };
 
 export function plan(config, { files = 'all', profile = 'ci', only = [], skip = [] } = {}) {

@@ -23,6 +23,15 @@ const version = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 ).version;
 const args = process.argv.slice(2);
+if (args[0] === 'release') {
+  const { releaseCommand } = await import('../release/flow.mjs');
+  try {
+    process.exit(await releaseCommand(process.cwd(), args.slice(1)));
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+}
 const subcommand = ['init', 'doctor', 'generate', 'history'].includes(args[0])
   ? args.shift()
   : undefined;

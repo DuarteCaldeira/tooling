@@ -13,6 +13,7 @@ test('check picks the tests for the changed areas', () => {
   assert.deepEqual(testsFor(['packages/tooling/release/digest.mjs']), [
     'github-release',
     'release',
+    'shared-checks',
   ]);
   assert.deepEqual(testsFor(['tests/git.test.mjs', '.github/workflows/ci.yml']), [
     'git',

@@ -10,9 +10,17 @@ import { join, resolve } from 'node:path';
 export const AREAS = [
   [
     'packages/tooling/checks/',
-    ['checks-regression', 'sass', 'translations', 'shared-scripts', 'features', 'optimizations'],
+    [
+      'checks-regression',
+      'sass',
+      'translations',
+      'shared-scripts',
+      'shared-checks',
+      'features',
+      'optimizations',
+    ],
   ],
-  ['packages/tooling/release/', ['release', 'github-release']],
+  ['packages/tooling/release/', ['release', 'github-release', 'shared-checks']],
   ['packages/tooling/templates/', ['workflows']],
   ['.github/workflows/', ['workflows']],
   ['claude/', ['claude-plugin']],

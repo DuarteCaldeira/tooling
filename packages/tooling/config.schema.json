@@ -3,9 +3,7 @@
   "title": "Repository tooling",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "schemaVersion"
-  ],
+  "required": ["schemaVersion"],
   "properties": {
     "$schema": {
       "type": "string"
@@ -139,11 +137,7 @@
               "profiles": {
                 "type": "array",
                 "items": {
-                  "enum": [
-                    "dev",
-                    "push",
-                    "ci"
-                  ]
+                  "enum": ["dev", "push", "ci"]
                 }
               },
               "dependsOn": {
@@ -220,9 +214,7 @@
                   {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": [
-                      "inputs"
-                    ],
+                    "required": ["inputs"],
                     "properties": {
                       "inputs": {
                         "type": "array",
@@ -272,10 +264,7 @@
     },
     "translations": {
       "type": "object",
-      "required": [
-        "directory",
-        "source"
-      ],
+      "required": ["directory", "source"],
       "additionalProperties": false,
       "properties": {
         "directory": {
@@ -316,10 +305,7 @@
           }
         },
         "preset": {
-          "enum": [
-            "standard",
-            "rookie"
-          ]
+          "enum": ["standard", "rookie"]
         },
         "rules": {
           "type": "object",
@@ -337,12 +323,36 @@
             "layoutCss": {
               "type": "boolean",
               "description": "Report flex layout (display:flex, gap, justify-content, align-items …) in *.module.scss: use the layout primitive (Stack)."
+            },
+            "modules": {
+              "type": "boolean",
+              "description": "Every .scss outside styles.globalPaths is a *.module.scss or a _partial.scss."
+            },
+            "mediaQueries": {
+              "type": "boolean",
+              "description": "Report raw @media outside styles.globalPaths: use the shared responsive mixins."
+            },
+            "important": {
+              "type": "boolean",
+              "description": "Report !important outside styles.globalPaths."
+            },
+            "inlineStyles": {
+              "type": "boolean",
+              "description": "Each style={…} in a .jsx/.tsx under styles.source needs an inline-style-exception comment."
             }
           }
         },
         "layoutPaths": {
           "type": "array",
           "description": "Globs of shared layout components exempt from layoutCss.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "globalPaths": {
+          "type": "array",
+          "description": "Globs of global stylesheets (tokens, mixins, resets) exempt from the modules, mediaQueries and important rules.",
           "items": {
             "type": "string",
             "minLength": 1
@@ -363,11 +373,7 @@
       "properties": {
         "bundle": {
           "type": "object",
-          "required": [
-            "dist",
-            "initialKB",
-            "chunkKB"
-          ],
+          "required": ["dist", "initialKB", "chunkKB"],
           "additionalProperties": false,
           "properties": {
             "dist": {
@@ -433,10 +439,7 @@
     "release": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "prepare",
-        "files"
-      ],
+      "required": ["prepare", "files"],
       "properties": {
         "prepare": {
           "type": "array",
@@ -488,9 +491,7 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "paths"
-        ],
+        "required": ["paths"],
         "properties": {
           "paths": {
             "type": "array",
@@ -561,11 +562,7 @@
                 }
               }
             },
-            "required": [
-              "name",
-              "paths",
-              "allow"
-            ]
+            "required": ["name", "paths", "allow"]
           }
         },
         "modules": {
@@ -591,11 +588,7 @@
                 "minItems": 1
               }
             },
-            "required": [
-              "name",
-              "root",
-              "public"
-            ]
+            "required": ["name", "root", "public"]
           }
         }
       }
@@ -686,10 +679,7 @@
               "pattern": "^[A-Z][A-Za-z0-9]*$"
             }
           },
-          "required": [
-            "package",
-            "component"
-          ]
+          "required": ["package", "component"]
         }
       }
     },
@@ -742,11 +732,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "type": {
-                      "enum": [
-                        "click",
-                        "fill",
-                        "press"
-                      ]
+                      "enum": ["click", "fill", "press"]
                     },
                     "selector": {
                       "type": "string",
@@ -756,16 +742,11 @@
                       "type": "string"
                     }
                   },
-                  "required": [
-                    "type",
-                    "selector"
-                  ]
+                  "required": ["type", "selector"]
                 }
               }
             },
-            "required": [
-              "path"
-            ]
+            "required": ["path"]
           }
         },
         "tags": {
@@ -779,12 +760,7 @@
         "failImpacts": {
           "type": "array",
           "items": {
-            "enum": [
-              "minor",
-              "moderate",
-              "serious",
-              "critical"
-            ]
+            "enum": ["minor", "moderate", "serious", "critical"]
           }
         },
         "viewports": {
@@ -810,11 +786,7 @@
                 "maximum": 10000
               }
             },
-            "required": [
-              "name",
-              "width",
-              "height"
-            ]
+            "required": ["name", "width", "height"]
           }
         },
         "storageState": {
@@ -856,15 +828,10 @@
               "maximum": 120000
             }
           },
-          "required": [
-            "command"
-          ]
+          "required": ["command"]
         }
       },
-      "required": [
-        "baseURL",
-        "routes"
-      ]
+      "required": ["baseURL", "routes"]
     },
     "reporting": {
       "type": "object",
@@ -915,6 +882,23 @@
         }
       }
     },
+    "clean": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Opt-in check that no generated or private file is tracked (coverage, dist, test-results, playwright-report, .env*) and that no two paths differ only in case.",
+      "properties": {
+        "forbidden": {
+          "type": "array",
+          "description": "Extra globs that must not be tracked.",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "allow": {
+          "type": "array",
+          "description": "Globs exempt from the forbidden list; .env.example is always allowed.",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "duplication": {
       "type": "object",
       "additionalProperties": false,
@@ -933,10 +917,7 @@
           "minimum": 10
         },
         "scope": {
-          "enum": [
-            "changed",
-            "all"
-          ],
+          "enum": ["changed", "all"],
           "description": "changed (default): only clones touching changed files fail; all: every clone fails."
         },
         "ignore": {
@@ -955,9 +936,7 @@
     "sass": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "entrypoints"
-      ],
+      "required": ["entrypoints"],
       "properties": {
         "source": {
           "type": "string",

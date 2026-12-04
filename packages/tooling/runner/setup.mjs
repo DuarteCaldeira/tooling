@@ -15,6 +15,7 @@ import { repoStandardFindings } from './repo-standard.mjs';
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const readJSON = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const json = (value) => JSON.stringify(value, null, 2) + '\n';
+export const HOOKS_PREPARE = 'git config core.hooksPath .githooks || exit 0';
 
 export function starterConfig({
   preset = 'react-vite',
@@ -28,7 +29,7 @@ export function starterConfig({
     throw new Error('App must be a repository-relative directory');
   const workspace = preset === 'workspace';
   const cwd = workspace ? app : '.';
-  const enabled = ['format', 'lint', 'types', 'unit', 'build'];
+  const enabled = ['format', 'lint', 'types', 'unit', 'build', 'clean'];
   const checks = Object.fromEntries(
     Object.keys(builtins).map((id) => [id, enabled.includes(id) ? {} : false]),
   );
@@ -138,7 +139,8 @@ export function initialize(root, { preset = 'react-vite', app = 'frontend', tool
     }
     files.set(name, text);
   }
-  pkg.scripts = { ...pkg.scripts, ...aliases };
+  // Every install points Git at the committed hooks; an existing prepare (husky, a script) is kept.
+  pkg.scripts = { prepare: HOOKS_PREPARE, ...pkg.scripts, ...aliases };
   pkg.devDependencies = { ...pkg.devDependencies, [manifest.name]: manifest.version };
   files.set('package.json', json(pkg));
   for (const [path, text] of files) {
@@ -247,7 +249,7 @@ export async function setupCommand(command, root, options) {
       toolingSha: options['tooling-sha'],
     });
     console.log(
-      `Created/adapted: ${paths.join(', ')}\nRun ${detectPackageManager(root)} install, install the peer tools for your enabled checks, then tooling doctor.\nEnable the hook: git config core.hooksPath .githooks\nPin the workflow SHA if you did not pass --tooling-sha.`,
+      `Created/adapted: ${paths.join(', ')}\nRun ${detectPackageManager(root)} install (its prepare script enables .githooks), install the peer tools for your enabled checks, then tooling doctor.\nPin the workflow SHA if you did not pass --tooling-sha.`,
     );
     return 0;
   }

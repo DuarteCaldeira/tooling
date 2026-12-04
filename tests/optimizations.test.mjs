@@ -9,7 +9,12 @@ import { fileURLToPath } from 'node:url';
 import { execute, executable, invoke } from '../packages/tooling/runner/execute.mjs';
 import { plan, builtins } from '../packages/tooling/runner/graph.mjs';
 import { validateConfig } from '../packages/tooling/runner/config.mjs';
-import { initialize, diagnose, starterConfig } from '../packages/tooling/runner/setup.mjs';
+import {
+  HOOKS_PREPARE,
+  initialize,
+  diagnose,
+  starterConfig,
+} from '../packages/tooling/runner/setup.mjs';
 import { formatterLock } from '../packages/tooling/runner/docs-install.mjs';
 import { analyseBundle, staticImports } from '../packages/tooling/checks/bundle.mjs';
 import { git } from '../packages/tooling/runner/git.mjs';
@@ -222,6 +227,7 @@ test('init creates small safe projects, preserves user settings and doctor repor
   const pkg = JSON.parse(readFileSync(join(root, 'package.json')));
   assert.equal(pkg.scripts.lint, original.scripts.lint);
   assert.equal(pkg.devDependencies['@dcaldeira/tooling'], '0.3.2');
+  assert.equal(pkg.scripts.prepare, HOOKS_PREPARE);
   assert.equal(
     readFileSync(join(root, 'prettier.config.mjs'), 'utf8'),
     'export default { semi: false };',
@@ -229,6 +235,7 @@ test('init creates small safe projects, preserves user settings and doctor repor
   assert.match(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8'), /a{40}/);
   const config = JSON.parse(readFileSync(join(root, 'tooling.config.json')));
   assert.equal(config.checks.visual, false);
+  assert.deepEqual(config.checks.clean, {});
   assert.equal(config.checks.lint.command[2], 'lint');
   const before = readFileSync(join(root, 'package.json'), 'utf8');
   assert.throws(() => initialize(root), /Refusing to overwrite/);
