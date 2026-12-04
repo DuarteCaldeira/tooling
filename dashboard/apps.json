@@ -25,6 +25,7 @@
       "changelogPath": "apps/meals/CHANGELOG.md"
     },
     { "name": "Despesas", "emoji": "💸", "repository": "DuarteCaldeira/despesas" },
+    { "name": "3D Crochet", "emoji": "🧶", "repository": "DuarteCaldeira/3d-crochet" },
     { "name": "Design system", "emoji": "🎨", "repository": "DuarteCaldeira/design-system" }
   ]
 }
