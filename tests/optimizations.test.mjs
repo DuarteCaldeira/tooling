@@ -226,7 +226,7 @@ test('init creates small safe projects, preserves user settings and doctor repor
   initialize(root, { toolingSha: 'a'.repeat(40) });
   const pkg = JSON.parse(readFileSync(join(root, 'package.json')));
   assert.equal(pkg.scripts.lint, original.scripts.lint);
-  assert.equal(pkg.devDependencies['@dcaldeira/tooling'], '0.3.2');
+  assert.equal(pkg.devDependencies['@dcaldeira/tooling'], '0.4.0');
   assert.equal(pkg.scripts.prepare, HOOKS_PREPARE);
   assert.equal(
     readFileSync(join(root, 'prettier.config.mjs'), 'utf8'),
