@@ -6,6 +6,7 @@ import { itemId, changelogSections, technicalNotes } from './release-items.mjs';
 const repositoryPattern = /^[\w.-]+\/[\w.-]+$/;
 const exactVersion = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
 const packageNames = ['@dcaldeira/tooling', '@dcaldeira/repo-tooling'];
+const designSystemPackage = '@dcaldeira/design-system';
 const idPattern = /^[\w.-]+(?:\/[\w.-]+)*$/;
 const tagPrefixPattern = /^[\w.-]+$/;
 
@@ -138,30 +139,57 @@ export function productNotes(body = '') {
     : null;
 }
 
+async function readJson(api, repository, path, ref) {
+  const text = await contents(api, repository, path, ref);
+  return text ? JSON.parse(text) : {};
+}
+
+const declaredDependencies = (manifest) => ({
+  ...manifest.dependencies,
+  ...manifest.devDependencies,
+  ...manifest.optionalDependencies,
+});
+
+// The installed version nearest to the app's package: a workspace can differ from the hoisted one.
+function lockedVersion(lock, dependency, packagePath) {
+  let directory = posix.dirname(packagePath);
+  while (true) {
+    const prefix = directory === '.' ? '' : `${directory}/`;
+    const locked = lock.packages?.[`${prefix}node_modules/${dependency}`]?.version;
+    if (locked) return locked;
+    if (directory === '.') return lock.dependencies?.[dependency]?.version;
+    directory = posix.dirname(directory);
+  }
+}
+
+/** The design-system version the app installs on `ref`, from its lockfile or an exact manifest version. */
+export async function designSystemAtRef(api, app, ref) {
+  const packagePath = app.packagePath ?? 'package.json';
+  const manifest = await readJson(api, app.repository, packagePath, ref);
+  if (manifest.name === designSystemPackage)
+    return {
+      version: exactVersion.test(manifest.version ?? '') ? manifest.version : null,
+      status: 'source',
+    };
+  const lock = await readJson(api, app.repository, app.lockPath ?? 'package-lock.json', ref);
+  const declared = declaredDependencies(manifest)[designSystemPackage];
+  const locked = lockedVersion(lock, designSystemPackage, packagePath);
+  if (exactVersion.test(locked ?? '')) return { version: locked, status: 'tracked' };
+  if (exactVersion.test(declared ?? '')) return { version: declared, status: 'tracked' };
+  return declared
+    ? { version: null, status: 'unresolved' }
+    : { version: null, status: 'not-adopted' };
+}
+
 export async function toolingAtRef(api, app, ref, toolingRepository) {
   const packagePath = app.packagePath ?? 'package.json';
-  const text = await contents(api, app.repository, packagePath, ref);
-  const manifest = text ? JSON.parse(text) : {};
-  const dependencies = {
-    ...manifest.dependencies,
-    ...manifest.devDependencies,
-    ...manifest.optionalDependencies,
-  };
+  const manifest = await readJson(api, app.repository, packagePath, ref);
+  const dependencies = declaredDependencies(manifest);
   const dependency = packageNames.find((name) => dependencies[name]);
   if (dependency) {
     const declared = dependencies[dependency];
-    const lockText = await contents(api, app.repository, app.lockPath ?? 'package-lock.json', ref);
-    const lock = lockText ? JSON.parse(lockText) : {};
-    // A workspace can have its own installed version rather than the hoisted one.
-    let directory = posix.dirname(packagePath);
-    let locked;
-    while (true) {
-      const prefix = directory === '.' ? '' : `${directory}/`;
-      locked = lock.packages?.[`${prefix}node_modules/${dependency}`]?.version;
-      if (locked || directory === '.') break;
-      directory = posix.dirname(directory);
-    }
-    locked ??= lock.dependencies?.[dependency]?.version;
+    const lock = await readJson(api, app.repository, app.lockPath ?? 'package-lock.json', ref);
+    const locked = lockedVersion(lock, dependency, packagePath);
     if (exactVersion.test(locked ?? ''))
       return { version: locked, declared, source: 'lockfile', status: 'tracked' };
     if (exactVersion.test(declared))
@@ -206,7 +234,10 @@ export async function toolingAtRef(api, app, ref, toolingRepository) {
 export async function collect(config, api, now = new Date()) {
   validateConfig(config);
   // Apps are independent: collect them together (the client's request cache is shared).
-  const apps = await Promise.all(config.apps.map((app) => collectApp(config, api, app)));
+  const [apps, latestTooling] = await Promise.all([
+    Promise.all(config.apps.map((app) => collectApp(config, api, app))),
+    latestToolingVersion(api, config.toolingRepository),
+  ]);
   if (apps.length && apps.every((app) => app.status === 'unavailable'))
     throw new Error('All repositories are unavailable; previous deployment preserved');
   return {
@@ -214,8 +245,26 @@ export async function collect(config, api, now = new Date()) {
     title: config.title ?? 'App overview',
     defaultApp: config.defaultApp ?? null,
     generatedAt: now.toISOString(),
+    latestTooling,
     apps,
   };
+}
+
+// The tooling version on the tooling repository's default branch; null when unreadable.
+async function latestToolingVersion(api, toolingRepository) {
+  try {
+    const { default_branch: branch } = await api(`/repos/${toolingRepository}`);
+    const { version } = await readJson(
+      api,
+      toolingRepository,
+      'packages/tooling/package.json',
+      branch,
+    );
+    return exactVersion.test(version ?? '') ? version : null;
+  } catch (error) {
+    console.error('release-dashboard: latest tooling unreadable', error?.message);
+    return null;
+  }
 }
 
 async function collectApp(config, api, app) {
@@ -227,13 +276,14 @@ async function collectApp(config, api, app) {
     version: null,
     releasedAt: null,
     tooling: { version: null, status: 'unknown' },
+    designSystem: { version: null, status: 'unknown' },
     releases: [],
   };
   try {
     // A missing release and a missing/private repository are different states.
     const repository = await api(`/repos/${app.repository}`);
-    // Tooling and release history are independent reads: run them together.
-    const [tooling, releases] = await Promise.all([
+    // Tooling, design system and release history are independent reads: run them together.
+    const [tooling, designSystem, releases] = await Promise.all([
       repository.default_branch
         ? toolingAtRef(api, app, repository.default_branch, config.toolingRepository).catch(
             // Keep release information available when tooling metadata cannot be read.
@@ -247,9 +297,19 @@ async function collectApp(config, api, app) {
             },
           )
         : row.tooling,
+      repository.default_branch
+        ? designSystemAtRef(api, app, repository.default_branch).catch((error) => {
+            console.error(
+              'release-dashboard: design system unreadable',
+              app.repository,
+              error?.message,
+            );
+            return row.designSystem;
+          })
+        : row.designSystem,
       releaseHistory(api, app.repository),
     ]);
-    row.tooling = tooling;
+    Object.assign(row, { tooling, designSystem });
     const history = releases
       .map((item) => ({ item, version: appVersion(app, item.tag_name) }))
       .filter(({ version }) => version);

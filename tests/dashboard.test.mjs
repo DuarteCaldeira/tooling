@@ -7,6 +7,7 @@ import {
   build,
   collect,
   createClient,
+  designSystemAtRef,
   toolingAtRef,
   validateConfig,
 } from '../dashboard/collect.mjs';
@@ -64,6 +65,77 @@ test('dashboard records the published release and tooling locked on the default 
   assert.equal(snapshot.apps[0].tooling.version, '0.2.4');
   assert.equal(snapshot.apps[0].releasedAt, release.published_at);
   assert.equal(snapshot.generatedAt, '2026-11-15T00:00:00.000Z');
+  assert.equal(snapshot.latestTooling, null);
+});
+
+test('dashboard records the latest tooling version from the tooling default branch', async () => {
+  const snapshot = await collect(
+    config,
+    mockApi({
+      ...baseRoutes,
+      '/repos/owner/tooling': { id: 3, default_branch: 'main' },
+      '/repos/owner/tooling/contents/packages/tooling/package.json?ref=main': file({
+        version: '0.4.0',
+      }),
+    }),
+  );
+  assert.equal(snapshot.latestTooling, '0.4.0');
+});
+
+test('dashboard reads the installed design-system version, its own repository and absence', async () => {
+  const ds = '@dcaldeira/design-system';
+  const ref = 'main';
+  const at = (repository, routes) =>
+    designSystemAtRef(
+      mockApi(
+        Object.fromEntries(
+          Object.entries(routes).map(([path, value]) => [
+            `/repos/${repository}/contents/${path}?ref=${ref}`,
+            file(value),
+          ]),
+        ),
+      ),
+      {
+        repository,
+        packagePath: repository === 'owner/mono' ? 'apps/web/package.json' : undefined,
+      },
+      ref,
+    );
+  // A workspace's own install wins over the hoisted one, even if only the workspace declares it.
+  assert.deepEqual(
+    await at('owner/mono', {
+      'apps/web/package.json': { dependencies: { [ds]: '^2.0.0' } },
+      'package-lock.json': {
+        packages: {
+          [`node_modules/${ds}`]: { version: '2.0.0' },
+          [`apps/web/node_modules/${ds}`]: { version: '2.2.1' },
+        },
+      },
+    }),
+    { version: '2.2.1', status: 'tracked' },
+  );
+  assert.deepEqual(
+    await at('owner/exact', { 'package.json': { dependencies: { [ds]: '2.1.0' } } }),
+    {
+      version: '2.1.0',
+      status: 'tracked',
+    },
+  );
+  assert.deepEqual(
+    await at('owner/range', { 'package.json': { dependencies: { [ds]: '^2.1.0' } } }),
+    {
+      version: null,
+      status: 'unresolved',
+    },
+  );
+  assert.deepEqual(await at('owner/none', { 'package.json': {} }), {
+    version: null,
+    status: 'not-adopted',
+  });
+  assert.deepEqual(await at('owner/ds', { 'package.json': { name: ds, version: '2.2.1' } }), {
+    version: '2.2.1',
+    status: 'source',
+  });
 });
 
 test('dashboard distinguishes no release, inaccessible repository and absent tooling', async () => {
