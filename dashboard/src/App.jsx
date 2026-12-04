@@ -59,18 +59,67 @@ function useCountUp(value) {
   return shown;
 }
 
-function ToolingValue({ tooling }) {
+const UNKNOWN = { version: null, status: 'unknown' };
+
+/** A shared package version (tooling or design system), marked against the latest one. */
+function PackageValue({ info = UNKNOWN, latest }) {
   const labels = {
     'not-adopted': 'Não utilizado',
     unresolved: 'Por resolver',
     unknown: 'Indisponível',
   };
+  const freshness =
+    info.status === 'source' || !info.version || !latest
+      ? null
+      : info.version === latest
+        ? 'current'
+        : 'behind';
   return (
-    <div>
-      <span className="value">{tooling.version ?? labels[tooling.status] ?? 'Indisponível'}</span>
-      {tooling.revision ? (
-        <small className="detail mono">{tooling.revision.slice(0, 7)}</small>
+    <div className="package-value">
+      <span className={`value${info.version ? ' mono' : ' is-empty'}`}>
+        {info.version ?? labels[info.status] ?? 'Indisponível'}
+      </span>
+      {freshness ? (
+        <span className={`freshness is-${freshness}`}>
+          {freshness === 'current' ? 'Atual' : 'Desatualizado'}
+        </span>
       ) : null}
+      {info.revision ? <small className="detail mono">{info.revision.slice(0, 7)}</small> : null}
+    </div>
+  );
+}
+
+function Skeleton({ className = '' }) {
+  return <span className={`skeleton ${className}`} aria-hidden="true" />;
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="portfolio" role="status" aria-busy="true">
+      <span className="visually-hidden">A carregar as versões…</span>
+      <div className="portfolio-body">
+        <div className="stats">
+          {[0, 1, 2, 3].map((key) => (
+            <div key={key} className="stat-block">
+              <Skeleton className="skeleton-number" />
+              <Skeleton className="skeleton-text" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="skeleton-heading" />
+        <div className="ledger">
+          {[0, 1, 2, 3, 4, 5].map((key) => (
+            <div key={key} className="app-card is-skeleton">
+              <Skeleton className="skeleton-text" />
+              <Skeleton className="skeleton-text" />
+              <Skeleton className="skeleton-text" />
+              <Skeleton className="skeleton-text" />
+              <Skeleton className="skeleton-text" />
+              <span />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -151,6 +200,7 @@ function AppTabs({ apps, selected, onSelect }) {
 function Bento({ app, review }) {
   const repository = app?.repository;
   const loaded = review.isLoaded(repository);
+  const waiting = !loaded && !review.hasError(repository);
   let total = 0;
   let validated = 0;
   let open = 0;
@@ -204,7 +254,7 @@ function Bento({ app, review }) {
       </div>
       <div className="tile tile-score review-overview" aria-label="Estado de revisão">
         <span className="review-percent" aria-hidden="true">
-          {pShown ?? '—'}
+          {waiting ? <Skeleton className="skeleton-number" /> : (pShown ?? '—')}
           {percent === null ? null : <small>%</small>}
         </span>
         <span className="review-score-label">validado</span>
@@ -217,11 +267,15 @@ function Bento({ app, review }) {
           </div>
           <div className="stat">
             <span className="stat-label">Por validar</span>
-            <strong className="stat-value">{pendingShown ?? '—'}</strong>
+            <strong className="stat-value">
+              {waiting ? <Skeleton className="skeleton-stat" /> : (pendingShown ?? '—')}
+            </strong>
           </div>
           <div className="stat">
             <span className="stat-label">Conversas em aberto</span>
-            <strong className="stat-value">{openShown ?? '—'}</strong>
+            <strong className="stat-value">
+              {waiting ? <Skeleton className="skeleton-stat" /> : (openShown ?? '—')}
+            </strong>
           </div>
         </div>
         <div className="review-completion">
@@ -239,14 +293,26 @@ function Bento({ app, review }) {
   );
 }
 
-function Home({ apps, onSelect }) {
+/** How many apps install `latest`, out of those whose version is known (the package's own repo excluded). */
+function adoption(apps, key, latest) {
+  const users = apps.filter((app) => app[key]?.version && app[key].status !== 'source');
+  return {
+    current: users.filter((app) => app[key].version === latest).length,
+    total: users.length,
+  };
+}
+
+function Home({ apps, latestTooling, onSelect }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('latest');
   const released = apps.filter((app) => app.version).length;
   const unreleased = apps.filter((app) => app.status === 'unreleased').length;
-  const adopted = apps.filter((app) => app.tooling.version).length;
-  const percent = apps.length ? Math.round((adopted / apps.length) * 100) : 0;
+  // The design system's own repository reports the latest version it publishes.
+  const latestDesignSystem =
+    apps.find((app) => app.designSystem?.status === 'source')?.designSystem.version ?? null;
+  const tooling = adoption(apps, 'tooling', latestTooling);
+  const designSystem = adoption(apps, 'designSystem', latestDesignSystem);
   const visible = useMemo(() => {
     const term = query.toLocaleLowerCase('pt-PT').trim();
     return apps
@@ -262,41 +328,55 @@ function Home({ apps, onSelect }) {
           : (a, b) => (Date.parse(b.releasedAt) || 0) - (Date.parse(a.releasedAt) || 0),
       );
   }, [apps, query, filter, sort]);
-  const recent = apps
+  const latestRelease = apps
     .filter((app) => app.version && app.releasedAt)
-    .sort((a, b) => Date.parse(b.releasedAt) - Date.parse(a.releasedAt));
+    .sort((a, b) => Date.parse(b.releasedAt) - Date.parse(a.releasedAt))[0];
   const filters = [
     ['all', 'Todas', apps.length],
     ['released', 'Publicadas', released],
     ['unreleased', 'Por publicar', unreleased],
   ];
+  const upToDate = ({ current, total }) =>
+    total ? `${current} de ${total} aplicações atualizadas` : 'Nenhuma aplicação identificada';
   return (
     <div id="apps" className="portfolio">
-      <h2 className="visually-hidden">Visão geral das aplicações</h2>
+      <h2 className="visually-hidden">Resumo das aplicações</h2>
       <div className="portfolio-body">
-        <div className="stats" aria-label="Visão geral das aplicações">
-          {[
-            [apps.length, 'Aplicações'],
-            [released, 'Com versões publicadas'],
-            [adopted, 'Com tooling partilhado'],
-          ].map(([value, label]) => (
-            <div key={label} className="stat-block">
-              <strong>{value}</strong>
-              <span>{label}</span>
-            </div>
-          ))}
+        <div className="stats" aria-label="Resumo das aplicações">
+          <div className="stat-block">
+            <span className="stat-kicker">Aplicações</span>
+            <strong>{apps.length}</strong>
+            <span>{`${released} com versões publicadas`}</span>
+          </div>
+          <div className="stat-block">
+            <span className="stat-kicker">Tooling mais recente</span>
+            <strong className="mono">{latestTooling ?? '—'}</strong>
+            <span>{latestTooling ? upToDate(tooling) : 'Versão indisponível'}</span>
+          </div>
+          <div className="stat-block">
+            <span className="stat-kicker">Design system mais recente</span>
+            <strong className="mono">{latestDesignSystem ?? '—'}</strong>
+            <span>{latestDesignSystem ? upToDate(designSystem) : 'Versão indisponível'}</span>
+          </div>
+          <div className="stat-block">
+            <span className="stat-kicker">Última publicação</span>
+            <strong className="stat-app">
+              {latestRelease ? `${latestRelease.emoji ?? '📦'} ${latestRelease.name}` : '—'}
+            </strong>
+            {latestRelease ? (
+              <span>
+                <span className="mono">{latestRelease.version}</span> ·{' '}
+                <ReleaseDate value={latestRelease.releasedAt} />
+              </span>
+            ) : (
+              <span>Ainda não há versões publicadas</span>
+            )}
+          </div>
         </div>
         <div className="section-heading">
           <h2>
             Todas as aplicações <span className="count">{apps.length}</span>
           </h2>
-          <SearchFilter
-            id="search"
-            label="Pesquisar aplicações"
-            placeholder="Pesquisar aplicações…"
-            value={query}
-            onChange={setQuery}
-          />
         </div>
         <div className="collection-controls">
           <div className="filters" role="group" aria-label="Filtrar aplicações">
@@ -312,17 +392,26 @@ function Home({ apps, onSelect }) {
               </Button>
             ))}
           </div>
-          <div className="sort">
-            <Select
-              id="sort"
-              label="Ordenar aplicações"
-              value={sort}
-              onChange={setSort}
-              options={[
-                { value: 'latest', label: 'Publicação mais recente' },
-                { value: 'name', label: 'Nome A–Z' },
-              ]}
+          <div className="controls-end">
+            <SearchFilter
+              id="search"
+              label="Pesquisar aplicações"
+              placeholder="Pesquisar aplicações…"
+              value={query}
+              onChange={setQuery}
             />
+            <div className="sort">
+              <Select
+                id="sort"
+                label="Ordenar aplicações"
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { value: 'latest', label: 'Publicação mais recente' },
+                  { value: 'name', label: 'Nome A–Z' },
+                ]}
+              />
+            </div>
           </div>
         </div>
         <p role="status" aria-live="polite" className="portfolio-message">
@@ -336,7 +425,8 @@ function Home({ apps, onSelect }) {
           <div className="ledger-head" aria-hidden="true">
             <span>Aplicação</span>
             <span>Versão</span>
-            <span>Tooling atual</span>
+            <span>Tooling</span>
+            <span>Design system</span>
             <span>Publicação</span>
             <span />
           </div>
@@ -359,9 +449,15 @@ function Home({ apps, onSelect }) {
               </p>
               <dl className="card-metrics">
                 <div>
-                  <dt>Tooling atual</dt>
+                  <dt>Tooling</dt>
                   <dd>
-                    <ToolingValue tooling={app.tooling} />
+                    <PackageValue info={app.tooling} latest={latestTooling} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Design system</dt>
+                  <dd>
+                    <PackageValue info={app.designSystem} latest={latestDesignSystem} />
                   </dd>
                 </div>
                 <div>
@@ -384,43 +480,6 @@ function Home({ apps, onSelect }) {
               )}
             </article>
           ))}
-        </div>
-        <div className="workspace-details">
-          <section>
-            <h2>Publicações recentes</h2>
-            {recent.length ? (
-              <ol className="release-list">
-                {recent.map((app) => (
-                  <li key={app.repository}>
-                    <strong>{app.name}</strong>
-                    {githubUrl(app.releaseUrl) ? (
-                      <a className="activity-version mono" href={app.releaseUrl}>
-                        {app.version}
-                      </a>
-                    ) : (
-                      <span className="activity-version mono">{app.version}</span>
-                    )}
-                    <ReleaseDate value={app.releasedAt} />
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p>Ainda não há versões publicadas.</p>
-            )}
-          </section>
-          <section>
-            <h2>Tooling partilhado</h2>
-            <p className="adoption">
-              <strong>{percent}%</strong> das aplicações têm a versão de tooling identificada.
-            </p>
-            <Progress
-              variant="primary"
-              value={percent}
-              max={100}
-              label="Aplicações com tooling partilhado"
-            />
-            <p>{`${adopted} de ${apps.length} aplicações têm uma versão de tooling identificada no ramo predefinido.`}</p>
-          </section>
         </div>
       </div>
     </div>
@@ -571,24 +630,26 @@ export function App() {
               <i className="live-dot" aria-hidden="true" />
               {failed ? 'Sem ligação' : stale ? 'Em atraso' : snapshot ? 'Em direto' : 'A ligar…'}
             </span>
-            <a
-              className="header-link"
-              href="./"
-              onClick={(event) => {
-                event.preventDefault();
-                setSelected('');
-                window.scrollTo({ top: 0 });
-              }}
-            >
-              Visão geral
-            </a>
+            {snapshot?.latestTooling ? (
+              <span className="header-version" title="Versão mais recente do tooling">
+                tooling <span className="mono">{snapshot.latestTooling}</span>
+              </span>
+            ) : null}
             <a className="header-link" href="https://github.com/DuarteCaldeira/tooling">
               GitHub <ArrowUpRight />
             </a>
           </div>
         </div>
       </header>
-      {snapshot ? <AppTabs apps={apps} selected={selected} onSelect={setSelected} /> : null}
+      {snapshot ? (
+        <AppTabs apps={apps} selected={selected} onSelect={setSelected} />
+      ) : failed ? null : (
+        <div className="app-tabs" aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5].map((key) => (
+            <Skeleton key={key} className="skeleton-tab" />
+          ))}
+        </div>
+      )}
       <main className="workspace">
         <div className="main-area">
           <h1 className="visually-hidden">{home ? 'Visão geral' : 'Novidades'}</h1>
@@ -598,15 +659,17 @@ export function App() {
             </p>
           ) : null}
           {!snapshot && !failed ? (
-            <p className="loading" role="status">
-              A carregar as versões…
-            </p>
+            <HomeSkeleton />
           ) : snapshot ? (
             <>
               {home ? (
                 <>
                   <Ticker apps={apps} />
-                  <Home apps={apps} onSelect={chooseApp} />
+                  <Home
+                    apps={apps}
+                    latestTooling={snapshot.latestTooling ?? null}
+                    onSelect={chooseApp}
+                  />
                 </>
               ) : (
                 <>
