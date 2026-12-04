@@ -1,6 +1,8 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { watchChanges } from './watch.mjs';
 import { loadConfig } from './config.mjs';
 import { changedFiles, clean, git, captureSnapshot } from './git.mjs';
@@ -31,6 +33,42 @@ if (args[0] === 'release') {
     console.error(error.message);
     process.exit(1);
   }
+}
+// Package scripts consumers call directly, without a node_modules path.
+const SCRIPTS = {
+  ...Object.fromEntries(
+    [
+      'a11y',
+      'architecture',
+      'audit',
+      'bundle',
+      'clean',
+      'csp',
+      'dependencies',
+      'duplication',
+      'lint-scss',
+      'package',
+      'playwright-summary',
+      'sass',
+      'scan-secrets',
+      'translations',
+      'visual-compare',
+      'visual-report',
+    ].map((name) => [name, `../checks/${name}.mjs`]),
+  ),
+  'serve-static': './serve-static.mjs',
+  'release-prepare': '../release/prepare.mjs',
+  'release-finalize': '../release/finalize.mjs',
+};
+if (args[0] === 'run') {
+  const file = SCRIPTS[args[1]];
+  if (!file) {
+    console.error(`Usage: tooling run <${Object.keys(SCRIPTS).join('|')}> [arguments]`);
+    process.exit(2);
+  }
+  const script = fileURLToPath(new URL(file, import.meta.url));
+  const { status } = spawnSync(process.execPath, [script, ...args.slice(2)], { stdio: 'inherit' });
+  process.exit(status ?? 1);
 }
 const subcommand = ['init', 'doctor', 'generate', 'history'].includes(args[0])
   ? args.shift()

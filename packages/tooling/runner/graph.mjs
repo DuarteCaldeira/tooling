@@ -157,6 +157,7 @@ export const builtins = {
     ['app', 'styles', 'translations', 'database', 'functions', 'workflows', 'docs'],
     { profiles: all },
   ),
+  csp: check(script('csp'), ['app'], { dependsOn: ['build'] }),
   duplication: check(script('duplication'), ['app', 'styles'], {
     profiles: all,
     devCommand: script('duplication'),
@@ -172,6 +173,7 @@ const optIn = {
   a11y: 'a11y',
   duplication: 'duplication',
   clean: 'clean',
+  csp: 'csp',
 };
 
 export function plan(config, { files = 'all', profile = 'ci', only = [], skip = [] } = {}) {

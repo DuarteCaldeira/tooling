@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanViolations } from '../packages/tooling/checks/clean.mjs';
+import { cspFailures, inlineScriptHashes } from '../packages/tooling/checks/csp.mjs';
 import { plan } from '../packages/tooling/runner/graph.mjs';
 import { parseReleaseArgs, releaseCommits } from '../packages/tooling/release/flow.mjs';
 
@@ -131,4 +132,53 @@ test('release arguments and release commits', () => {
     { sha: 'a1', tag: 'v1.3.0' },
     { sha: 'c3', tag: 'v1.2.0' },
   ]);
+});
+
+test('csp requires hashes for inline scripts and origins for configured endpoints', () => {
+  const root = temp();
+  const inline = 'window.theme = "dark";';
+  const [hash] = inlineScriptHashes(
+    `<script>${inline}</script><script src="/app.js"></script><script type="application/ld+json">{}</script>`,
+  );
+  assert.equal(inlineScriptHashes(`<script src="/a.js"></script>`).length, 0);
+  put(root, 'dist/index.html', `<html><script>${inline}</script></html>`);
+  const vercel = (policy) =>
+    JSON.stringify({
+      headers: [{ source: '/(.*)', headers: [{ key: 'Content-Security-Policy', value: policy }] }],
+    });
+  const env = { VITE_ERRORS: 'https://errors.example.com/report' };
+  const options = { connect: ['VITE_ERRORS', 'VITE_UNSET'] };
+
+  put(root, 'vercel.json', vercel("default-src 'self'; connect-src 'self'"));
+  assert.deepEqual(cspFailures(root, options, env), [
+    `dist/index.html: inline script not allowed; add ${hash} to script-src in vercel.json`,
+    'connect-src in vercel.json must allow https://errors.example.com (VITE_ERRORS)',
+  ]);
+
+  put(root, 'vercel.json', vercel(`default-src 'self' ${hash}; connect-src https://*.example.com`));
+  assert.deepEqual(cspFailures(root, options, env), []);
+
+  const toml = temp();
+  put(
+    toml,
+    'netlify.toml',
+    `[[headers]]\n  [headers.values]\n    Content-Security-Policy = "connect-src https:"\n`,
+  );
+  assert.deepEqual(cspFailures(toml, { html: [], connect: ['VITE_ERRORS'] }, env), []);
+  assert.deepEqual(cspFailures(temp(), {}), ['No vercel.json or netlify.toml: set csp.source']);
+});
+
+test('tooling run starts package scripts and lists them on an unknown name', () => {
+  const cli = fileURLToPath(new URL('../packages/tooling/runner/cli.mjs', import.meta.url));
+  const unknown = spawnSync(process.execPath, [cli, 'run', 'nope'], { encoding: 'utf8' });
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /tooling run <a11y\|.*csp.*\|release-finalize>/);
+
+  const root = temp();
+  put(root, 'tooling.config.json', JSON.stringify({ schemaVersion: 1 }));
+  put(root, 'netlify.toml', `Content-Security-Policy = "script-src 'self'"\n`);
+  put(root, 'dist/index.html', '<script>alert(1)</script>');
+  const run = spawnSync(process.execPath, [cli, 'run', 'csp'], { cwd: root, encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /inline script not allowed/);
 });

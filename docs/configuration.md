@@ -26,6 +26,10 @@ Structure rules, all off by default: `styles.rules.modules` requires every `.scs
 
 The opt-in `clean` check fails when git tracks generated or private files (`coverage/`, `dist/`, `test-results/`, `playwright-report/`, `.env*` except `.env.example`) or two paths that differ only in case or script extension, which collide on Windows and macOS. Enable it with `"clean": {}`; `clean.forbidden` adds globs (for example `public/sitemap.xml`) and `clean.allow` exempts some.
 
+The opt-in `csp` check (`"csp": {}`) runs after `build` and reads the `Content-Security-Policy` header from `vercel.json` or `netlify.toml` (`csp.source` picks one). Every inline script in the built HTML (`csp.html`, default `dist/index.html`; `[]` skips it) needs its `'sha256-…'` in `script-src`. Each environment variable in `csp.connect` that is set must hold a URL whose origin `connect-src` allows (exact origin, scheme such as `https:`, or a `https://*.domain` wildcard). Both directives fall back to `default-src`.
+
+`tooling run <script> [arguments]` runs a package script without a `node_modules` path: `tooling run bundle`, `tooling run visual-compare origin/main …`, `tooling run release-prepare patch`. An unknown name prints the list.
+
 Browser defaults separate functional tests (`--grep-invert @visual`) from visual tests (`--grep @visual`). Custom npm adapters must make the same separation. Merge the Playwright preset to retain separate HTML, JSON and test-result directories.
 
 Bundle checks recognize relative URLs and deployment prefixes in `dist/index.html`, follow static ESM imports/re-exports transitively, deduplicate shared chunks and exclude dynamic imports from the initial budget. Missing local JS entries and malformed source maps fail validation. External URLs are excluded from the local bundle budget.

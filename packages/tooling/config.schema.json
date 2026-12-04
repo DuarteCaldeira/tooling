@@ -899,6 +899,28 @@
         }
       }
     },
+    "csp": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Opt-in check that the Content-Security-Policy header allows the built inline scripts and the endpoints in environment variables. Runs after build.",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "File with the CSP header: vercel.json or netlify.toml (default: whichever exists)."
+        },
+        "html": {
+          "type": "array",
+          "description": "Built HTML files whose inline scripts need a sha256 in script-src (default: dist/index.html).",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "connect": {
+          "type": "array",
+          "description": "Environment variables holding URLs that connect-src must allow when they are set.",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "duplication": {
       "type": "object",
       "additionalProperties": false,
