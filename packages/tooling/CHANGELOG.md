@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Opt-in `clean` check (`"clean": {}`): fails when git tracks generated or private files (`coverage/`, `dist/`, `test-results/`, `playwright-report/`, `.env*` except `.env.example`) or two paths that differ only in case or script extension. `clean.forbidden` adds globs, `clean.allow` exempts some. `tooling init` enables it. A consumer's own `checks.clean` command keeps running instead.
+- `styles.rules.modules`, `mediaQueries`, `important` and `inlineStyles` with `styles.globalPaths`: the SCSS structure rules projects kept in their own `check-styles.mjs`. All are off by default. In the dev profile the styles check also runs for changed `.jsx`/`.tsx` files.
+- `tooling init` adds a `prepare` script (`git config core.hooksPath .githooks || exit 0`) unless the project already has one, so an install enables the pre-push hook.
+- `tooling release local|tag|full`: the manual release from a developer machine (release branch and pull request, merge, tag, GitHub release) that projects kept in `scripts/release-*.mjs`. It runs `release.prepare` with the level and commits `release.files`; with no `release` config it runs `npm version` and commits `package.json` and the lockfile. Merging waits for the pull request checks; `--admin` merges without them.
+- Opt-in `csp` check (`"csp": {}`, after `build`): the `Content-Security-Policy` in `vercel.json` or `netlify.toml` must hash every inline script of the built HTML (`csp.html`) in `script-src` and allow in `connect-src` the origin of each set variable in `csp.connect`.
+- `tooling run <script> [arguments]` runs the package's scripts (`bundle`, `audit`, `sass`, `package`, `visual-compare`, `serve-static`, `release-prepare` …) without a `node_modules/@dcaldeira/tooling/...` path or a wrapper script.
+
 - A tool whose first `--version` run is slow (a freshly installed binary such as `gitleaks`) no longer fails a validation with `Inputs changed during validation`: the version probe waits 60 s instead of 5 s.
 
 ## 0.3.2

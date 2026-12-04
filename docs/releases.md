@@ -18,4 +18,15 @@ Run `node node_modules/@dcaldeira/tooling/release/finalize.mjs <pr-number>`. It 
 
 There is deliberately no “merge whichever release branch exists” fallback. Missing keys, unavailable API access, stale evidence or a different merged tree fail closed. Recovery after an interrupted tag/publication needs an explicit inspection of the existing tag/release; the finalizer never silently overwrites them.
 
+## Manual release from a developer machine
+
+`tooling release` is the simpler flow for projects without the signed workflow, or for when it cannot run. It trusts the person running it and needs the GitHub CLI, logged in.
+
+- `tooling release local <major|minor|patch> [--merge] [--admin] [--dry-run]` switches to `main` and pulls it (fast-forward only). It runs `release.prepare` with the level, then commits `release.files` as `Release vX.Y.Z` on `release/vX.Y.Z`, pushes it and opens the pull request. With no `release` config it runs `npm version <level> --no-git-tag-version --ignore-scripts` and commits `package.json` and the lockfile. A failure before the push undoes the bump.
+- `--merge` waits for the pull request checks, squash-merges, tags and publishes the GitHub release. `--admin` merges at once with admin rights and skips the checks.
+- `tooling release tag [vX.Y.Z] [--release] [--dry-run]` tags the newest release commit on `origin/main` (or the version given). `--release` also publishes its GitHub release. It never repeats a tag or a release.
+- `tooling release full [major|minor|patch] [--admin]` merges the open release pull request, or runs `local --merge` when none is open. Then it makes sure the release is tagged and published; run it again after an interrupted release.
+
+Deployment stays with the project.
+
 Hosted routing still consumes a few Actions jobs. No claim of literally zero jobs is made. Avoid enabling the consumer's old branch-prefix publication workflow alongside this flow.
