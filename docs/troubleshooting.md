@@ -2,7 +2,7 @@
 
 | Symptom                                         | Action                                                                                                                           |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Changed mode has no base                        | Fetch `origin/main` or provide `--base=<commit>`; use `--all` for a new repository                                               |
+| Changed mode has no base                        | Fetch the default branch, set `baseBranch`, or provide `--base=<commit>`; use `--all` for a new repository                       |
 | Missing Deno/Postgres/pgTAP/actionlint/gitleaks | Install the reported prerequisite; required unavailable checks block the pass                                                    |
 | Browser/Lighthouse unavailable on Windows       | Run from WSL/Linux with the same lockfile and browser versions as CI                                                             |
 | A skipped check leaves a red gate               | Expected: `--skip` is an explicit incomplete validation, not a full CI replacement                                               |

@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { watchChanges } from './watch.mjs';
 import { loadConfig } from './config.mjs';
-import { changedFiles, clean, git, captureSnapshot } from './git.mjs';
+import { changedFiles, clean, defaultBase, git, captureSnapshot } from './git.mjs';
 import { checkCache } from './cache.mjs';
 import { plan } from './graph.mjs';
 import { execute, invoke } from './execute.mjs';
@@ -125,12 +125,13 @@ if (
 async function run() {
   const started = Date.now();
   const { config, raw } = loadConfig(root, options.config);
+  const upstream = defaultBase(root, config.baseBranch);
   let base = options.base ?? (profile === 'dev' ? 'HEAD' : undefined);
   if (!base) {
     try {
-      base = git(root, 'rev-parse', 'origin/main');
+      base = git(root, 'rev-parse', upstream);
     } catch {
-      if (options.changed) throw new Error('No origin/main: pass --base=<revision> or --all');
+      if (options.changed) throw new Error(`No ${upstream}: pass --base=<revision> or --all`);
       base = 'HEAD';
     }
   }
@@ -140,10 +141,10 @@ async function run() {
       throw new Error('Push validation must include the current worktree');
     let expectedBase;
     try {
-      expectedBase = git(root, 'rev-parse', 'origin/main^{commit}');
+      expectedBase = git(root, 'rev-parse', `${upstream}^{commit}`);
     } catch {}
     if (!options.all && (!expectedBase || expectedBase !== base))
-      throw new Error('Push validation must use current origin/main, or --all without a remote');
+      throw new Error(`Push validation must use current ${upstream}, or --all without a remote`);
   }
   const files =
     !options.all && (options.changed || options.base)

@@ -5,6 +5,7 @@
 | Property         | Meaning                                                                                                               |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `schemaVersion`  | Exactly `1`                                                                                                           |
+| `baseBranch`     | Remote branch changed and push validation compare against; defaults to `origin/HEAD`, else `origin/main`              |
 | `paths`          | Arrays of repository-relative globs by docs/styles/translations/app/database/functions/workflows/tooling/dependencies |
 | `checks`         | Override default checks; `false` disables a capability the application does not use                                   |
 | `environment`    | Environment variable names whose values invalidate cached results; values are never written to reports                |
@@ -36,7 +37,7 @@ Bundle checks recognize relative URLs and deployment prefixes in `dist/index.htm
 
 `--only=build,unit` includes dependencies automatically. `--skip=visual` records an intentional exclusion; if the check was required, the report remains incomplete and cannot authorize a push or release. Unknown IDs/options fail instead of silently running a different plan. `--bail` reports later checks as unavailable. `--plan` has no installation, execution or pass-recording side effects.
 
-Default local CI is full; `--changed --base=<ref>` selects an entire branch diff plus staged, unstaged and untracked files. `--committed` selects committed changes only (hosted CI). `--head=<ref>` requires `--committed`. `--all` runs every configured check. Without a usable `origin/main`, changed mode requires an explicit base. Full mode works without a remote.
+Default local CI is full; `--changed --base=<ref>` selects an entire branch diff plus staged, unstaged and untracked files. `--committed` selects committed changes only (hosted CI). `--head=<ref>` requires `--committed`. `--all` runs every configured check. The default base is `baseBranch`, else the remote default branch (`origin/HEAD`), else `origin/main`; without a usable one, changed mode requires an explicit base. A package below the git root sees changed paths relative to itself. Full mode works without a remote.
 
 ## Result and cache contract
 

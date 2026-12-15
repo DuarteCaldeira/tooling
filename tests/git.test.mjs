@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { git, changedFiles, snapshot } from '../packages/tooling/runner/git.mjs';
+import { git, changedFiles, defaultBase, snapshot } from '../packages/tooling/runner/git.mjs';
 
 function repository() {
   const root = mkdtempSync(join(tmpdir(), 'tooling-test-'));
@@ -52,4 +52,28 @@ test('fingerprints invalidate edits, untracked files, commits, base, config, too
   process.env.TOOLING_TEST_INPUT = 'b';
   assert.notEqual(snapshot(root, { ...context, environment: ['TOOLING_TEST_INPUT'] }), fourth);
   delete process.env.TOOLING_TEST_INPUT;
+});
+
+test('a package below the git root sees its own changes with paths relative to it', () => {
+  const root = repository(),
+    base = git(root, 'rev-parse', 'HEAD');
+  const app = join(root, 'app');
+  mkdirSync(app);
+  writeFileSync(join(app, 'committed.ts'), 'a');
+  writeFileSync(join(root, 'outside.ts'), 'a');
+  git(root, 'add', '.');
+  git(root, 'commit', '-m', 'app');
+  writeFileSync(join(app, 'committed.ts'), 'edit');
+  writeFileSync(join(app, 'untracked.ts'), 'new');
+  assert.deepEqual(changedFiles(app, base), ['committed.ts', 'untracked.ts']);
+  assert.deepEqual(changedFiles(app, base, { committed: true }), ['committed.ts']);
+});
+
+test('the default base follows origin/HEAD, then the configured branch wins', () => {
+  const root = repository();
+  assert.equal(defaultBase(root), 'origin/main');
+  git(root, 'update-ref', 'refs/remotes/origin/master', 'HEAD');
+  git(root, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/master');
+  assert.equal(defaultBase(root), 'origin/master');
+  assert.equal(defaultBase(root, 'upstream/trunk'), 'upstream/trunk');
 });

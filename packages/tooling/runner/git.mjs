@@ -16,13 +16,25 @@ const nul = (value) => value.split('\0').filter(Boolean);
 
 export function changedFiles(root, base, { committed = false, head = 'HEAD' } = {}) {
   const ancestor = git(root, 'merge-base', base, head);
-  const changes = nul(git(root, 'diff', '--name-only', '--no-renames', '-z', ancestor, head));
+  // --relative: paths relative to (and limited to) a package below the git root, like ls-files.
+  const diff = (...refs) =>
+    nul(git(root, 'diff', '--relative', '--name-only', '--no-renames', '-z', ...refs));
+  const changes = diff(ancestor, head);
   if (!committed)
     changes.push(
-      ...nul(git(root, 'diff', '--name-only', '--no-renames', '-z', 'HEAD')),
+      ...diff('HEAD'),
       ...nul(git(root, 'ls-files', '--others', '--exclude-standard', '-z')),
     );
   return [...new Set(changes)].sort();
+}
+
+export function defaultBase(root, configured) {
+  if (configured) return configured;
+  try {
+    return git(root, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD');
+  } catch {
+    return 'origin/main';
+  }
 }
 
 export function toolIdentity(root, tool) {
