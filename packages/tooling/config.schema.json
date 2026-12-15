@@ -11,6 +11,10 @@
     "schemaVersion": {
       "const": 1
     },
+    "baseBranch": {
+      "type": "string",
+      "minLength": 1
+    },
     "paths": {
       "type": "object",
       "additionalProperties": false,

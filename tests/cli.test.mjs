@@ -85,3 +85,26 @@ test('plan is read-only and unknown flags/ids cannot silently pass', () => {
   git(root, 'commit', '--allow-empty', '-m', 'next');
   assert.equal(run(root, '--profile=push', '--changed', '--base=HEAD').status, 2);
 });
+
+test('push validation uses the remote default branch when it is not main', () => {
+  const root = fixture();
+  git(root, 'update-ref', '-d', 'refs/remotes/origin/main');
+  git(root, 'update-ref', 'refs/remotes/origin/master', 'HEAD');
+  git(root, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/master');
+  writeFileSync(join(root, 'README.md'), 'docs edit');
+  git(root, 'commit', '-am', 'docs');
+  let result = run(root, '--profile=push', '--changed');
+  assert.equal(result.status, 0, result.stderr);
+  git(root, 'symbolic-ref', '-d', 'refs/remotes/origin/HEAD');
+  result = run(root, '--profile=push', '--changed');
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /No origin\/main/);
+  const path = join(root, 'tooling.config.json');
+  writeFileSync(
+    path,
+    JSON.stringify({ ...JSON.parse(readFileSync(path)), baseBranch: 'origin/master' }),
+  );
+  git(root, 'commit', '-am', 'configure base');
+  result = run(root, '--profile=push', '--changed');
+  assert.equal(result.status, 0, result.stderr);
+});
