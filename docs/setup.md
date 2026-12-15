@@ -27,6 +27,17 @@ No workflow-level path filtering is used. PRs run on opening and every subsequen
 
 Import `@dcaldeira/tooling/configs/prettier.mjs`. Extend `configs/tsconfig.json`, merge the plain Vitest/Playwright defaults with your own configuration and extend the ESLint flat config with your application's import boundaries. Install the peer tools you actually use; unused optional peers are not installed. Knip's JSON preset uses its `extends` support.
 
+The ESLint preset holds the rules shared by the React apps (type definitions, unused variables, console, nested ternaries, `dangerouslySetInnerHTML`, jsx-a11y and React Hooks). Spread it and add what only your app needs, such as size limits or import boundaries:
+
+```js
+import shared from '@dcaldeira/tooling/configs/eslint.mjs';
+
+export default [
+  ...shared,
+  { files: ['src/**/*.{ts,tsx}'], rules: { complexity: ['warn', { max: 10 }] } },
+];
+```
+
 The SCSS checker defaults to the `standard` preset. Select `styles.preset: "rookie"` to retain Rookie's BEM, component-name and palette rules. Source paths, nesting depth, specificity, rule switches and token-definition paths are configurable. Rookie's extra common-import, inline-style and media-query rules stay in its application adapter.
 
 ## Lightweight documentation CI

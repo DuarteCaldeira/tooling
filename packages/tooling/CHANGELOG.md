@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `configs/eslint.mjs` carries the rules the React apps kept in their own configs: `type` over `interface`, unused arguments allowed with a `_` prefix, `no-console` except `warn`/`error`, `no-duplicate-imports`, `no-nested-ternary`, a ban on `dangerouslySetInnerHTML` and `role="list"` allowed on `ul`/`ol`. React Hooks and jsx-a11y rules now cover `.ts` as well as `.tsx` files, TypeScript files get Node globals besides browser ones, and `.claude/worktrees/` is ignored. A project that sets `no-restricted-syntax` itself replaces the `dangerouslySetInnerHTML` ban, so it must repeat that selector.
+
 ## 0.5.0
 
 - A package below the git root (`sleekorg-ui/` in a .NET repository) gets its own changed files: `--changed` asks `git diff --relative`, so paths are relative to the package like `git ls-files`. Before, the root-relative paths matched no check and changed-mode validation passed without checking. Projects can drop a `diff.relative=true` git config workaround.
