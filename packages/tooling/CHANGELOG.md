@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - A package below the git root (`sleekorg-ui/` in a .NET repository) gets its own changed files: `--changed` asks `git diff --relative`, so paths are relative to the package like `git ls-files`. Before, the root-relative paths matched no check and changed-mode validation passed without checking. Projects can drop a `diff.relative=true` git config workaround.
 - The default base is the remote default branch (`origin/HEAD`, for example `origin/master`) instead of a hardcoded `origin/main`, for changed mode and for the push-validation base check. Top-level `baseBranch` (for example `"origin/master"`) sets it where `origin/HEAD` is missing, as in an `actions/checkout` clone. Without either, `origin/main` stays the default.
