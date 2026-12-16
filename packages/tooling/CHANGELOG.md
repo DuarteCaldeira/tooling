@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `--github-output` (read-only, like `--plan`) prints `checks=[…]` and `groups=[…]` as JSON arrays for `$GITHUB_OUTPUT`: the checks the selection would run (excluded ones left out) and the changed groups. A hosted workflow gates its own steps with `contains(fromJSON(steps.scope.outputs.checks), 'types')` instead of a project `change-scope.mjs`.
+
 - `tooling init` writes `.githooks/pre-commit` (`templates/pre-commit`): it runs Prettier on the staged files, in batches of 100 for Windows' command-line limit, and stages the result, so the CI format check never fails on a commit. Re-adding stages the whole file, including unstaged edits to a partly staged one. A project's existing `.githooks/pre-commit` is kept.
 
 - Reusable `database.yml` workflow and its caller template (`templates/database.yml`): starts a local Supabase without the services pgTAP does not need, resets the database, runs `supabase test db` and, with `types-path`, fails when the generated types are stale. Inputs: `supabase-version` (required), `working-directory`, `types-path`, `exclude`. It replaces the `database.yml` copies projects kept themselves.
