@@ -284,6 +284,19 @@
           "items": {
             "type": "string"
           }
+        },
+        "code": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "allowedText": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },

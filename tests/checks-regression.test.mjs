@@ -114,6 +114,32 @@ test('SCSS fix reports remaining violations and passes once all problems are res
   assert.equal(passed.status, 0, passed.stderr);
 });
 
+test('SCSS fix keeps // comments silent and trailing comments on their declaration', (t) => {
+  const root = temporary(t);
+  put(root, 'tooling.config.json', JSON.stringify({ schemaVersion: 1 }));
+  const file = 'src/style.scss';
+  put(
+    root,
+    file,
+    '// File note.\n/// SassDoc note.\n.box {\n  width: 1px; // trailing\n  display: block;\n}\n',
+  );
+  const checker = fileURLToPath(
+    new URL('../packages/tooling/checks/lint-scss.mjs', import.meta.url),
+  );
+  const result = spawnSync(process.execPath, [checker, '--fix'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 10000,
+    env: { ...process.env, TOOLING_ROOT: root },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  // Sass drops // comments but emits /* */ ones into the CSS.
+  assert.equal(
+    readFileSync(join(root, file), 'utf8'),
+    '// File note.\n/// SassDoc note.\n.box {\n  display: block;\n  width: 1px; // trailing\n}\n',
+  );
+});
+
 test('module resolution caches stay local to each analysis and workspace', (t) => {
   const root = temporary(t);
   put(root, 'src/a.ts', "export {value} from './shared';");
