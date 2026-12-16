@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reusable `database.yml` workflow and its caller template (`templates/database.yml`): starts a local Supabase without the services pgTAP does not need, resets the database, runs `supabase test db` and, with `types-path`, fails when the generated types are stale. Inputs: `supabase-version` (required), `working-directory`, `types-path`, `exclude`. It replaces the `database.yml` copies projects kept themselves.
+
 - `configs/eslint.mjs` carries the rules the React apps kept in their own configs: `type` over `interface`, unused arguments allowed with a `_` prefix, `no-console` except `warn`/`error`, `no-duplicate-imports`, `no-nested-ternary`, a ban on `dangerouslySetInnerHTML` and `role="list"` allowed on `ul`/`ol`. React Hooks and jsx-a11y rules now cover `.ts` as well as `.tsx` files, TypeScript files get Node globals besides browser ones, and `.claude/worktrees/` is ignored. A project that sets `no-restricted-syntax` itself replaces the `dangerouslySetInnerHTML` ban, so it must repeat that selector.
 
 ## 0.5.0

@@ -71,6 +71,20 @@ test('workflow YAML is valid and privileged merge never checks out PR code', () 
   assert.ok(release.jobs.validate.steps.some((step) => step.name === 'Publish validation summary'));
 });
 
+test('database workflow passes inputs through env and checks types only when asked', () => {
+  const database = parseDocument(readFileSync('.github/workflows/database.yml', 'utf8')).toJS();
+  assert.deepEqual(database.permissions, { contents: 'read' });
+  assert.equal(database.on.workflow_call.inputs['supabase-version'].required, true);
+  const steps = database.jobs.pgtap.steps;
+  assert.equal(steps[0].with['persist-credentials'], false);
+  // Inputs reach shell commands as env variables, never interpolated into the script.
+  for (const step of steps.filter((s) => s.run)) assert.doesNotMatch(step.run, /\$\{\{/);
+  const types = steps.find((step) => step.name === 'Check generated types are current');
+  assert.equal(types.if, "inputs.types-path != ''");
+  const caller = readFileSync('packages/tooling/templates/database.yml', 'utf8');
+  assert.match(caller, /workflows\/database\.yml@REPLACE_WITH_TOOLING_COMMIT_SHA/);
+});
+
 test('Dependabot auto-merge skips pull requests that contain a major update', () => {
   const merge = readFileSync('.github/workflows/dependabot-merge.yml', 'utf8');
   const source = merge.match(/const isMajor = .*;$/m)[0];
