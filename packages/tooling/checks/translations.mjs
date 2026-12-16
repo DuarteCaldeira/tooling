@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadConfig, inside } from '../runner/config.mjs';
 
@@ -35,6 +35,46 @@ export function validateCatalogues(catalogues, source, { pluralExceptions = [] }
   return errors;
 }
 
+/**
+ * Finds `t('key')` calls with no catalogue entry and, in JSX files, text written between tags.
+ * @param {string} path repository-relative, for messages
+ * @param {Set<string>} keys flattened keys of the authoritative catalogue
+ */
+export function scanSource(path, source, keys, allowedText = []) {
+  const known = (key) => keys.has(key) || keys.has(`${key}_one`) || keys.has(`${key}_other`);
+  const errors = [];
+  for (const [, , key] of source.matchAll(/\bt\(\s*(['"])([^'"$`{]+)\1/g))
+    if (!known(key)) errors.push(`${path}: unknown key ${key}`);
+  if (!/\.[jt]sx$/.test(path)) return errors;
+  for (const [, raw] of source.matchAll(/>\s*([A-Za-zÀ-ÿ][^<>{}\n()]*?)\s*<\//g)) {
+    const text = raw.trim();
+    if (!allowedText.includes(text) && !/^[\w.-]+=/.test(text))
+      errors.push(`${path}: hard-coded text "${text}"`);
+  }
+  return errors;
+}
+
+function scanCode(root, directory, code, keys, allowedText) {
+  return code.flatMap((folder) =>
+    readdirSync(inside(root, folder), { recursive: true })
+      .map((name) => join(folder, name))
+      .filter(
+        (path) =>
+          /\.[jt]sx?$/.test(path) &&
+          !/(^|[\\/])node_modules[\\/]|\.test\.|\.gen\.ts$/.test(path) &&
+          !join(root, path).startsWith(directory + sep),
+      )
+      .flatMap((path) =>
+        scanSource(
+          path.replaceAll('\\', '/'),
+          readFileSync(join(root, path), 'utf8'),
+          keys,
+          allowedText,
+        ),
+      ),
+  );
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = process.env.TOOLING_ROOT ?? process.cwd();
   const { config } = loadConfig(root);
@@ -47,7 +87,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       .map((name) => [name.slice(0, -5), JSON.parse(readFileSync(join(directory, name), 'utf8'))]),
   );
   if (!catalogues[config.translations.source]) throw new Error('Authoritative catalogue not found');
-  const errors = validateCatalogues(catalogues, config.translations.source, config.translations);
+  const { source, code = [], allowedText } = config.translations;
+  const errors = [
+    ...validateCatalogues(catalogues, source, config.translations),
+    ...scanCode(
+      root,
+      directory,
+      code,
+      new Set(flatten(catalogues[source]).map(([key]) => key)),
+      allowedText,
+    ),
+  ];
   if (errors.length) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
