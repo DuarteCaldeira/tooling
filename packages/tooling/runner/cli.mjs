@@ -91,7 +91,17 @@ const boolFlags =
       ? ['repo-standard']
       : subcommand
         ? []
-        : ['changed', 'all', 'bail', 'install', 'plan', 'watch', 'committed', 'no-cache'];
+        : [
+            'changed',
+            'all',
+            'bail',
+            'install',
+            'plan',
+            'github-output',
+            'watch',
+            'committed',
+            'no-cache',
+          ];
 const options = {};
 for (let i = 0; i < args.length; i++) {
   const [flag, ...tail] = args[i].replace(/^--/, '').split('=');
@@ -153,6 +163,12 @@ async function run() {
   const selection = plan(config, { files, profile, only: list('only'), skip: list('skip') });
   if (options.plan) {
     console.log(JSON.stringify(selection, null, 2));
+    return true;
+  }
+  // Lines for $GITHUB_OUTPUT; a step gates on contains(fromJSON(steps.<id>.outputs.checks), 'types').
+  if (options['github-output']) {
+    const checks = selection.checks.filter((c) => !c.excluded).map((c) => c.id);
+    console.log(`checks=${JSON.stringify(checks)}\ngroups=${JSON.stringify(selection.groups)}`);
     return true;
   }
   if (!selection.checks.length && !selection.excluded.length) {

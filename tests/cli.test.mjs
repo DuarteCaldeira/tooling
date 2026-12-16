@@ -86,6 +86,32 @@ test('plan is read-only and unknown flags/ids cannot silently pass', () => {
   assert.equal(run(root, '--profile=push', '--changed', '--base=HEAD').status, 2);
 });
 
+test('--github-output prints the selected checks and groups for $GITHUB_OUTPUT', () => {
+  const root = fixture();
+  const outputs = (...args) => {
+    const result = run(root, '--github-output', ...args);
+    assert.equal(result.status, 0, result.stderr);
+    return Object.fromEntries(
+      result.stdout
+        .trim()
+        .split('\n')
+        .map((line) => [
+          line.slice(0, line.indexOf('=')),
+          JSON.parse(line.slice(line.indexOf('=') + 1)),
+        ]),
+    );
+  };
+  writeFileSync(join(root, 'README.md'), 'docs edit');
+  git(root, 'commit', '-am', 'docs');
+  assert.deepEqual(outputs('--changed', '--base=HEAD~1', '--committed'), {
+    checks: ['format'],
+    groups: ['docs'],
+  });
+  assert.deepEqual(outputs('--changed', '--base=HEAD', '--committed').checks, []);
+  assert.deepEqual(outputs('--all', '--skip=format').checks, []);
+  assert.equal(existsSync(join(root, '.tooling')), false);
+});
+
 test('push validation uses the remote default branch when it is not main', () => {
   const root = fixture();
   git(root, 'update-ref', '-d', 'refs/remotes/origin/main');

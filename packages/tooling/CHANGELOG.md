@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `--github-output` (read-only, like `--plan`) prints `checks=[…]` and `groups=[…]` as JSON arrays for `$GITHUB_OUTPUT`: the checks the selection would run (excluded ones left out) and the changed groups. A hosted workflow gates its own steps with `contains(fromJSON(steps.scope.outputs.checks), 'types')` instead of a project `change-scope.mjs`.
+
 - `lint-scss --fix` keeps `//` and `///` comments as they are. It wrote them as `/* */`, which Sass copies into the compiled CSS of every module that loads the file. When it reorders declarations, a comment on a declaration's own line now moves with that declaration instead of staying in place on another one.
 
 - `translations.code` (folders, off by default): the translations check also scans `.js`/`.jsx`/`.ts`/`.tsx` files there, skipping tests, `*.gen.ts`, `node_modules` and the locale directory. It fails on a `t('key')` with no entry in the authoritative catalogue (a `_one`/`_other` plural counts) and, in `.jsx`/`.tsx`, on text written between tags. `translations.allowedText` exempts exact strings such as units or language names. This replaces the scan projects kept in their own `check-translations.mjs`.
