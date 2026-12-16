@@ -231,7 +231,7 @@ test('init creates small safe projects, preserves user settings and doctor repor
   );
   const pkg = JSON.parse(readFileSync(join(root, 'package.json')));
   assert.equal(pkg.scripts.lint, original.scripts.lint);
-  assert.equal(pkg.devDependencies['@dcaldeira/tooling'], '0.5.0');
+  assert.equal(pkg.devDependencies['@dcaldeira/tooling'], '0.6.0');
   assert.equal(pkg.scripts.prepare, HOOKS_PREPARE);
   assert.equal(
     readFileSync(join(root, 'prettier.config.mjs'), 'utf8'),

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - `--github-output` (read-only, like `--plan`) prints `checks=[…]` and `groups=[…]` as JSON arrays for `$GITHUB_OUTPUT`: the checks the selection would run (excluded ones left out) and the changed groups. A hosted workflow gates its own steps with `contains(fromJSON(steps.scope.outputs.checks), 'types')` instead of a project `change-scope.mjs`.
 
