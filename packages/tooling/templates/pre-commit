@@ -1,0 +1,6 @@
+#!/bin/sh
+# Formats what is staged so the CI format check never fails on a commit. Re-adding stages the
+# whole file, including unstaged edits to a partly staged one.
+# Batches of 100 files: a commit that moves many files would pass Windows' command-line limit.
+git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 -r -n 100 npm exec -- prettier --write --ignore-unknown --end-of-line auto >/dev/null || exit 1
+git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 -r -n 100 git add --
