@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `translations.code` (folders, off by default): the translations check also scans `.js`/`.jsx`/`.ts`/`.tsx` files there, skipping tests, `*.gen.ts`, `node_modules` and the locale directory. It fails on a `t('key')` with no entry in the authoritative catalogue (a `_one`/`_other` plural counts) and, in `.jsx`/`.tsx`, on text written between tags. `translations.allowedText` exempts exact strings such as units or language names. This replaces the scan projects kept in their own `check-translations.mjs`.
+
 - `tooling init` writes `.githooks/pre-commit` (`templates/pre-commit`): it runs Prettier on the staged files, in batches of 100 for Windows' command-line limit, and stages the result, so the CI format check never fails on a commit. Re-adding stages the whole file, including unstaged edits to a partly staged one. A project's existing `.githooks/pre-commit` is kept.
 
 - Reusable `database.yml` workflow and its caller template (`templates/database.yml`): starts a local Supabase without the services pgTAP does not need, resets the database, runs `supabase test db` and, with `types-path`, fails when the generated types are stale. Inputs: `supabase-version` (required), `working-directory`, `types-path`, `exclude`. It replaces the `database.yml` copies projects kept themselves.

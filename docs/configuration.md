@@ -11,7 +11,7 @@
 | `environment`    | Environment variable names whose values invalidate cached results; values are never written to reports                |
 | `styles`         | Source directory, `standard`/`rookie` preset, rule switches, token paths, nesting depth and specificity tuple         |
 | `execution`      | `concurrency` from 1 to 16; defaults to 2, or 1 with `--bail` unless explicitly configured                            |
-| `translations`   | Locale directory and authoritative language (without `.json`)                                                         |
+| `translations`   | Locale directory, authoritative language (without `.json`); `code` folders to scan, `allowedText` exempt JSX text     |
 | `budgets.bundle` | Distribution directory, initial/chunk gzip KB, `[package, label, KB]` vendor and `files` tuples                       |
 | `release`        | Preparation argument array and exact list of version/changelog files to commit                                        |
 
