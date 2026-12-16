@@ -223,7 +223,12 @@ test('init creates small safe projects, preserves user settings and doctor repor
   const original = { name: 'app', scripts: { build: 'vite build', lint: 'eslint src' } };
   put(root, 'package.json', JSON.stringify(original));
   put(root, 'prettier.config.mjs', 'export default { semi: false };');
+  put(root, '.githooks/pre-commit', '#!/bin/sh\nnpm run precommit\n');
   initialize(root, { toolingSha: 'a'.repeat(40) });
+  assert.equal(
+    readFileSync(join(root, '.githooks/pre-commit'), 'utf8'),
+    '#!/bin/sh\nnpm run precommit\n',
+  );
   const pkg = JSON.parse(readFileSync(join(root, 'package.json')));
   assert.equal(pkg.scripts.lint, original.scripts.lint);
   assert.equal(pkg.devDependencies['@dcaldeira/tooling'], '0.5.0');

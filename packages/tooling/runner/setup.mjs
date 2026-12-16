@@ -90,6 +90,12 @@ export function initialize(root, { preset = 'react-vite', app = 'frontend', tool
     template('pre-push').replace('npm run check:push', `${packageManager} run check:push`),
   );
   files.set(
+    '.githooks/pre-commit',
+    packageManager === 'npm'
+      ? template('pre-commit')
+      : template('pre-commit').replace('npm exec --', `${packageManager} exec`),
+  );
+  files.set(
     'prettier.config.mjs',
     "export { default } from '@dcaldeira/tooling/configs/prettier.mjs';\n",
   );
@@ -119,6 +125,8 @@ export function initialize(root, { preset = 'react-vite', app = 'frontend', tool
         .replace('    with:\n', '    with:\n      lightweight-docs: true\n'),
     );
   if (existsSync(join(root, '.nvmrc'))) files.delete('.nvmrc');
+  // A project's own commit hook stays; only the pre-push hook is required.
+  if (existsSync(join(root, '.githooks/pre-commit'))) files.delete('.githooks/pre-commit');
   for (const path of files.keys())
     if (existsSync(join(root, path))) throw new Error(`Refusing to overwrite ${path}`);
   for (const name of ['.gitignore', '.prettierignore']) {
@@ -148,7 +156,8 @@ export function initialize(root, { preset = 'react-vite', app = 'frontend', tool
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, text);
   }
-  chmodSync(join(root, '.githooks/pre-push'), 0o755);
+  for (const hook of ['pre-push', 'pre-commit'])
+    if (files.has(`.githooks/${hook}`)) chmodSync(join(root, '.githooks', hook), 0o755);
   return [...files.keys()];
 }
 

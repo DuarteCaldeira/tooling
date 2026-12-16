@@ -227,6 +227,7 @@ test('init and doctor follow the detected package manager', () => {
   });
   initialize(root);
   assert.match(readFileSync(join(root, '.githooks/pre-push'), 'utf8'), /exec pnpm run check:push/);
+  assert.match(readFileSync(join(root, '.githooks/pre-commit'), 'utf8'), /pnpm exec prettier /);
   assert.deepEqual(
     JSON.parse(readFileSync(join(root, 'tooling.config.json'), 'utf8')).checks.build.command,
     ['pnpm', 'run', 'build'],
@@ -236,6 +237,10 @@ test('init and doctor follow the detected package manager', () => {
   assert.ok(!messages.some((m) => /missing .*script/.test(m)));
   const npmRoot = project({ 'package.json': '{}' });
   initialize(npmRoot);
+  assert.match(
+    readFileSync(join(npmRoot, '.githooks/pre-commit'), 'utf8'),
+    /npm exec -- prettier /,
+  );
   assert.ok(
     diagnose(npmRoot).some((f) =>
       f.message.includes('Run npm install and commit package-lock.json'),
