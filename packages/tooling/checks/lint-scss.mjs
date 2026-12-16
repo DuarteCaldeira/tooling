@@ -353,8 +353,17 @@ const lintFile = (file, fix) => {
         const nodes = run.slice();
         const positions = known.map((d) => nodes.indexOf(d));
         const holders = positions.map((p) => nodes[p]);
+        // A comment on the declaration's own line belongs to it and moves with it.
+        const trailing = new Map(
+          known
+            .map((d) => [d, d.next()])
+            .filter(([, next]) => next?.type === 'comment' && !/\n/.test(next.raws.before ?? '')),
+        );
+        for (const comment of trailing.values()) comment.remove();
         sorted.forEach((d, i) => {
-          holders[i].replaceWith(d.clone({ raws: { ...d.raws, before: slots[i].before } }));
+          const copy = d.clone({ raws: { ...d.raws, before: slots[i].before } });
+          holders[i].replaceWith(copy);
+          if (trailing.has(d)) copy.after(trailing.get(d));
         });
       }
       run = [];
@@ -368,7 +377,8 @@ const lintFile = (file, fix) => {
   visit(root, [], 0);
 
   if (fix) {
-    const out = root.toString();
+    // The SCSS stringifier keeps // comments silent; the default one writes them as /* */.
+    const out = root.toString(scss.stringify);
     if (out !== source) writeFileSync(file, out);
   }
   return problems;
