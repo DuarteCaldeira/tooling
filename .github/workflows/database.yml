@@ -1,0 +1,55 @@
+name: Reusable database
+on:
+  workflow_call:
+    inputs:
+      supabase-version:
+        description: Supabase CLI version; keep equal to the `supabase` version in the lockfile, which wrote config.toml.
+        type: string
+        required: true
+      working-directory:
+        description: Folder that holds `supabase/`.
+        type: string
+        default: .
+      types-path:
+        description: Generated database types, relative to working-directory. Empty skips the types-are-current check.
+        type: string
+        default: ''
+      exclude:
+        description: Supabase services not started; pgTAP needs only the database.
+        type: string
+        default: studio,imgproxy,edge-runtime,logflare,vector,mailpit
+permissions:
+  contents: read
+jobs:
+  pgtap:
+    name: database / pgTAP
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ inputs.supabase-version }}
+      - run: supabase start -x "$EXCLUDE"
+        env:
+          EXCLUDE: ${{ inputs.exclude }}
+      - run: supabase db reset
+      - run: supabase test db
+      - name: Check generated types are current
+        if: inputs.types-path != ''
+        env:
+          TYPES_PATH: ${{ inputs.types-path }}
+        run: |
+          supabase gen types typescript --local > "$TYPES_PATH"
+          git diff --exit-code -- "$TYPES_PATH"
+      - name: Upload generated types
+        if: failure() && inputs.types-path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-types
+          path: ${{ inputs.working-directory }}/${{ inputs.types-path }}
