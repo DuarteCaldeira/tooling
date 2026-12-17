@@ -5,7 +5,8 @@ debug.log
 coverage/
 playwright-report/
 test-results/
-.vercel/
+.vercel
+.env*
 claude/evals/results/
 .claude/settings.local.json
 .claude/worktrees/
